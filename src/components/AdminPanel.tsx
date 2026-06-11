@@ -7,6 +7,15 @@ import {
   Lock, RefreshCw, Smartphone, Mail, Phone, Info
 } from 'lucide-react';
 import { Participant, AdminActionLog, AdminStats } from '../types.js';
+import { 
+  verifyAdminLogin, 
+  getAdminStats, 
+  getParticipants, 
+  getAdminLogs, 
+  drawSweepstakesWinner, 
+  resetSweepstakes,
+  logAdminAction
+} from '../services/dbService.js';
 
 interface AdminPanelProps {
   onClose: () => void;
@@ -45,32 +54,32 @@ export default function AdminPanel({ onClose, onStateUpdate, drawDate }: AdminPa
     if (!authToken) return;
     setRefreshLoading(true);
     try {
-      // 1. Fetch stats
-      const statsRes = await fetch('/api/admin/stats', {
-        headers: { 'Authorization': `Bearer ${authToken}` }
-      });
-      if (statsRes.ok) {
-        const statsData = await statsRes.json();
-        setStats(statsData);
-      }
+      // 1. Fetch stats direct from Firestore
+      const statsData = await getAdminStats('admin', 'Vercel Client');
+      setStats(statsData);
 
-      // 2. Fetch list
-      const partsRes = await fetch(`/api/admin/participants?search=${encodeURIComponent(searchTerm)}`, {
-        headers: { 'Authorization': `Bearer ${authToken}` }
-      });
-      if (partsRes.ok) {
-        const partsData = await partsRes.json();
-        setParticipants(partsData);
+      // 2. Fetch list direct from Firestore
+      const fullList = await getParticipants('admin', 'Vercel Client');
+      
+      // Perform client side search filtering dynamically
+      const queryStr = searchTerm.toLowerCase().trim();
+      let filtered = fullList;
+      if (queryStr) {
+        filtered = fullList.filter(p => 
+          p.name.toLowerCase().includes(queryStr) ||
+          p.whatsapp.includes(queryStr) ||
+          p.email.toLowerCase().includes(queryStr) ||
+          p.cpfMasked.includes(queryStr) ||
+          p.ticketNumber.includes(queryStr) ||
+          p.city.toLowerCase().includes(queryStr) ||
+          p.state.toLowerCase().includes(queryStr)
+        );
       }
+      setParticipants(filtered);
 
-      // 3. Fetch audit logs
-      const logsRes = await fetch('/api/admin/logs', {
-        headers: { 'Authorization': `Bearer ${authToken}` }
-      });
-      if (logsRes.ok) {
-        const logsData = await logsRes.json();
-        setLogs(logsData);
-      }
+      // 3. Fetch audit logs direct from Firestore
+      const logsData = await getAdminLogs('admin', 'Vercel Client');
+      setLogs(logsData);
     } catch (err) {
       console.error('Error loading administrative dashboard', err);
     } finally {
@@ -95,20 +104,20 @@ export default function AdminPanel({ onClose, onStateUpdate, drawDate }: AdminPa
 
     setLoginLoading(true);
     try {
-      const response = await fetch('/api/admin/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: username.trim(), password })
-      });
+      const isValid = await verifyAdminLogin(username.trim(), password);
 
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.error || 'Credenciais inválidas');
+      if (!isValid) {
+        // Log authentication failure event
+        await logAdminAction('AUTH_FAILED', username.trim(), 'Vercel Client', `Tentativa falha de login com usuário: ${username.trim()}`);
+        throw new Error('Usuário ou senha administrativa inválidos.');
       }
 
-      sessionStorage.setItem('adminToken', data.token);
-      setToken(data.token);
+      // Generate a dynamic local persistent token
+      const sessionToken = `session-${Date.now()}`;
+      await logAdminAction('AUTH_SUCCESS', username.trim(), 'Vercel Client', 'Autenticou-se com sucesso no painel.');
+
+      sessionStorage.setItem('adminToken', sessionToken);
+      setToken(sessionToken);
       setUsername('');
       setPassword('');
     } catch (err: any) {
@@ -181,20 +190,9 @@ export default function AdminPanel({ onClose, onStateUpdate, drawDate }: AdminPa
 
   const executeRealDraw = async () => {
     try {
-      const response = await fetch('/api/admin/draw', {
-        method: 'POST',
-        headers: { 
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}` 
-        }
-      });
-      const data = await response.json();
+      const winner = await drawSweepstakesWinner('admin', 'Vercel Client');
       
-      if (!response.ok) {
-        throw new Error(data.error || 'Erro ao processar sorteio automático.');
-      }
-      
-      setDrawWinner(data.winner);
+      setDrawWinner(winner);
       onStateUpdate(); // trigger refresh of states in App views
       fetchAdminData();
     } catch (err: any) {
@@ -209,18 +207,10 @@ export default function AdminPanel({ onClose, onStateUpdate, drawDate }: AdminPa
       return;
     }
     try {
-      const response = await fetch('/api/admin/reset', {
-        method: 'POST',
-        headers: { 
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}` 
-        }
-      });
-      if (response.ok) {
-        setDrawWinner(null);
-        onStateUpdate();
-        fetchAdminData();
-      }
+      await resetSweepstakes('admin', 'Vercel Client');
+      setDrawWinner(null);
+      onStateUpdate();
+      fetchAdminData();
     } catch (err) {
       alert('Erro de rede ao resetar sorteio.');
     }

@@ -11,6 +11,7 @@ import { Participant, SweepstakesState } from './types.js';
 import Countdown from './components/Countdown.tsx';
 import RegistrationForm from './components/RegistrationForm.tsx';
 import AdminPanel from './components/AdminPanel.tsx';
+import { getSweepstakesState } from './services/dbService.js';
 
 // Static public path resolution using ES module import to allow Vite compilation for production
 import iphoneHero from './assets/images/iphone_15_pro_max_hero_1781043837158.png';
@@ -60,17 +61,14 @@ export default function App() {
   // Synchronization with server API state
   const fetchState = async () => {
     try {
-      const response = await fetch('/api/state');
-      if (response.ok) {
-        const data: SweepstakesState = await response.json();
-        setAppState(data);
-        // Sync starting benchmark for simulation
-        if (simulatedCount === 0 || simulatedCount < data.totalParticipants) {
-          setSimulatedCount(Math.max(124, data.totalParticipants)); // Fallback minimum baseline
-        }
+      const data = await getSweepstakesState();
+      setAppState(data);
+      // Sync starting benchmark for simulation
+      if (simulatedCount === 0 || simulatedCount < data.totalParticipants) {
+        setSimulatedCount(Math.max(124, data.totalParticipants)); // Fallback minimum baseline
       }
     } catch (e) {
-      console.warn('Could not sync lottery state with backend server.');
+      console.warn('Could not sync lottery state with backend server.', e);
     }
   };
 

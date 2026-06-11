@@ -2,6 +2,7 @@ import React, { useState, ChangeEvent } from 'react';
 import { motion } from 'motion/react';
 import { User, CreditCard, Mail, Phone, Calendar, MapPin, CheckCircle, ShieldCheck, AlertCircle, Loader2 } from 'lucide-react';
 import { Participant } from '../types.js';
+import { addParticipant } from '../services/dbService.js';
 
 // Brazilian states definition
 const BRAZILIAN_STATES = [
@@ -182,39 +183,24 @@ export default function RegistrationForm({ onSuccess }: RegistrationFormProps) {
     setLoading(true);
 
     try {
-      const response = await fetch('/api/register', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          ...formData,
-          name: formData.name.trim(),
-          email: formData.email.trim().toLowerCase(),
-          termsAccepted: true,
-          lgpdConsent: true
-        })
+      // Direct call to our secure Firestore-based addParticipant dbService helper
+      const participant = await addParticipant({
+        name: formData.name.trim(),
+        cpf: formData.cpf,
+        whatsapp: formData.whatsapp,
+        email: formData.email.trim().toLowerCase(),
+        birthDate: formData.birthDate,
+        city: formData.city.trim(),
+        state: formData.state,
+        ipAddress: 'Vercel Client' // Client IP tracking
       });
 
-      let resData: any = {};
-      const contentType = response.headers.get('content-type');
-      if (contentType && contentType.includes('application/json')) {
-        resData = await response.json();
-      } else {
-        const text = await response.text();
-        console.warn('Non-JSON server response:', text);
-      }
-
-      if (!response.ok) {
-        throw new Error(resData.error || `Servidor temporariamente indisponível ou em manutenção (${response.status}). Por favor, aguarde alguns instantes e tente novamente.`);
-      }
-
-      if (!resData.participant) {
+      if (!participant) {
         throw new Error('Falha no processamento do cadastro. Tente novamente.');
       }
 
       // Handover back to App.tsx
-      onSuccess(resData.participant);
+      onSuccess(participant);
     } catch (err: any) {
       setSubmitError(err.message || 'Houve um erro de rede. Aguarde e tente novamente.');
     } finally {

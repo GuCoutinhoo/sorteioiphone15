@@ -1,0 +1,63 @@
+{
+  "entities": {
+    "Participant": {
+      "title": "Participant",
+      "description": "User drawing registration entry",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "cpf": { "type": "string" },
+        "whatsapp": { "type": "string" },
+        "email": { "type": "string" },
+        "birthDate": { "type": "string" },
+        "city": { "type": "string" },
+        "state": { "type": "string" },
+        "ticketNumber": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "ipAddress": { "type": "string" }
+      },
+      "required": ["id", "name", "cpf", "whatsapp", "email", "ticketNumber", "createdAt"]
+    },
+    "SweepstakesState": {
+      "title": "SweepstakesState",
+      "description": "The current state and winner of the promotion",
+      "type": "object",
+      "properties": {
+        "status": { "type": "string", "enum": ["open", "drawn"] },
+        "drawDate": { "type": "string" },
+        "winner": { "type": "object" },
+        "totalParticipants": { "type": "number" }
+      },
+      "required": ["status", "drawDate"]
+    },
+    "AdminActionLog": {
+      "title": "AdminActionLog",
+      "description": "Administrative actions recorded for audit trail",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "timestamp": { "type": "string" },
+        "action": { "type": "string" },
+        "adminUser": { "type": "string" },
+        "ipAddress": { "type": "string" },
+        "details": { "type": "string" }
+      },
+      "required": ["id", "timestamp", "action", "adminUser", "details"]
+    }
+  },
+  "firestore": {
+    "/participants/{participantId}": {
+      "schema": "Participant",
+      "description": "Register of verified participants"
+    },
+    "/system/state": {
+      "schema": "SweepstakesState",
+      "description": "Global promotion state and draw configurations"
+    },
+    "/admin_logs/{logId}": {
+      "schema": "AdminActionLog",
+      "description": "Secure administrative audit logs"
+    }
+  }
+}
