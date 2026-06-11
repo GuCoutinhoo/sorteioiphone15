@@ -1,0 +1,8 @@
+{
+  "name": "Sorteio iPhone 15 Pro Max",
+  "description": "Plataforma premium e segura para sorteio de iPhone 15 Pro Max com cadastro verificado e painel de administração completo.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
